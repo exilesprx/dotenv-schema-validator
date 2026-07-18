@@ -95,7 +95,7 @@ def _validate_bool(key: str, value: str) -> ValidationError | None:
     if value.lower() not in _BOOL_VALUES:
         return ValidationError(
             key,
-            f"must be a boolean (true/false, 1/0, yes/no) (got '{value}')",
+            f"must be a boolean (true/false, 1/0, yes/no, on/off, case-insensitive) (got '{value}')",
         )
     return None
 

@@ -80,7 +80,6 @@ def test_parse_schema_required_string(tmp_path: pytest.TempPathFactory) -> None:
     schema = tmp_path / ".schema.env"  # type: ignore[operator]
     schema.write_text("API_KEY=string\n")
     result = parse_schema_file(schema)
-    assert result["API_KEY"].key == "API_KEY"
     assert result["API_KEY"].type == "string"
     assert result["API_KEY"].optional is False
     assert result["API_KEY"].constraints == {}
@@ -144,4 +143,31 @@ def test_parse_schema_raises_on_lowercase_key(
     schema = tmp_path / ".schema.env"  # type: ignore[operator]
     schema.write_text("port=int\n")
     with pytest.raises(ValueError, match="key 'port' must be uppercase"):
+        parse_schema_file(schema)
+
+
+def test_parse_schema_raises_on_malformed_constraint_missing_paren(
+    tmp_path: pytest.TempPathFactory,
+) -> None:
+    schema = tmp_path / ".schema.env"  # type: ignore[operator]
+    schema.write_text("KEY=string(min=32\n")
+    with pytest.raises(ValueError, match="malformed rule, missing closing"):
+        parse_schema_file(schema)
+
+
+def test_parse_schema_raises_on_empty_enum_with_commas(
+    tmp_path: pytest.TempPathFactory,
+) -> None:
+    schema = tmp_path / ".schema.env"  # type: ignore[operator]
+    schema.write_text("KEY=enum(,)\n")
+    with pytest.raises(ValueError, match="enum must have at least one value"):
+        parse_schema_file(schema)
+
+
+def test_parse_schema_raises_on_constraint_without_equals(
+    tmp_path: pytest.TempPathFactory,
+) -> None:
+    schema = tmp_path / ".schema.env"  # type: ignore[operator]
+    schema.write_text("KEY=string(min32)\n")
+    with pytest.raises(ValueError, match="malformed constraint"):
         parse_schema_file(schema)

@@ -13,4 +13,4 @@ def generate_schema(env: dict[str, str]) -> str:
             lines.append(f"{key}=string")
         else:
             lines.append(f"{key}=optional|string")
-    return "\n".join(lines) + "\n" if lines else "\n"
+    return "\n".join(lines) + "\n" if lines else ""

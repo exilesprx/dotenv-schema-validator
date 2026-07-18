@@ -10,7 +10,6 @@ _MIN_QUOTED_LEN = 2
 
 @dataclass
 class FieldSchema:
-    key: str
     type: str
     optional: bool = False
     constraints: dict[str, str] = field(default_factory=dict)
@@ -92,7 +91,6 @@ def _parse_rule(key: str, raw_rule: str) -> FieldSchema:
         raise ValueError(f"key '{key}': enum must have at least one value")
 
     return FieldSchema(
-        key=key,
         type=type_name,
         optional=optional,
         constraints=constraints,

@@ -39,9 +39,9 @@ def test_output_ends_with_trailing_newline() -> None:
     assert result.endswith("\n")
 
 
-def test_empty_dict_produces_only_newline() -> None:
+def test_empty_dict_produces_empty_string() -> None:
     result = generate_schema({})
-    assert result == "\n"
+    assert result == ""
 
 
 # ---------------------------------------------------------------------------

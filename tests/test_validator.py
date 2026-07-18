@@ -13,15 +13,15 @@ def make_schema(**fields: FieldSchema) -> dict[str, FieldSchema]:
 
 
 def required(type: str, **constraints: str) -> FieldSchema:
-    return FieldSchema(key="", type=type, optional=False, constraints=constraints)
+    return FieldSchema(type=type, optional=False, constraints=constraints)
 
 
 def optional(type: str) -> FieldSchema:
-    return FieldSchema(key="", type=type, optional=True)
+    return FieldSchema(type=type, optional=True)
 
 
 def enum_schema(*values: str) -> FieldSchema:
-    return FieldSchema(key="", type="enum", optional=False, enum_values=list(values))
+    return FieldSchema(type="enum", optional=False, enum_values=list(values))
 
 
 # --- Missing / empty key tests ---
@@ -133,7 +133,8 @@ def test_float_passes_valid_value() -> None:
 
 
 @pytest.mark.parametrize(
-    "value", ["true", "false", "1", "0", "yes", "no", "True", "FALSE"]
+    "value",
+    ["true", "false", "1", "0", "yes", "no", "True", "FALSE", "on", "off", "ON", "OFF"],
 )
 def test_bool_passes_for_valid_values(value: str) -> None:
     schema = make_schema(FLAG=required("bool"))
@@ -218,6 +219,42 @@ def test_validation_result_valid_property() -> None:
     assert result.valid
     result.errors.append(ValidationError("KEY", "required key is missing"))
     assert not result.valid
+
+
+def test_validation_result_str_when_valid() -> None:
+    result = ValidationResult()
+    assert str(result) == "valid"
+
+
+def test_validation_result_str_when_invalid() -> None:
+    result = ValidationResult()
+    result.errors.append(ValidationError("PORT", "must be an integer (got 'abc')"))
+    result.errors.append(ValidationError("KEY", "required key is missing"))
+    output = str(result)
+    assert "PORT: must be an integer" in output
+    assert "KEY: required key is missing" in output
+
+
+def test_float_min_fails_when_value_lt_min() -> None:
+    schema = make_schema(RATIO=required("float", min="0.5"))
+    result = validate({"RATIO": "0.1"}, schema)
+    assert not result.valid
+    assert "must be >= 0.5" in result.errors[0].message
+    assert "got 0.1" in result.errors[0].message
+
+
+def test_float_max_fails_when_value_gt_max() -> None:
+    schema = make_schema(RATIO=required("float", max="1.0"))
+    result = validate({"RATIO": "1.5"}, schema)
+    assert not result.valid
+    assert "must be <= 1.0" in result.errors[0].message
+    assert "got 1.5" in result.errors[0].message
+
+
+def test_float_min_max_passes_valid_value() -> None:
+    schema = make_schema(RATIO=required("float", min="0.0", max="1.0"))
+    result = validate({"RATIO": "0.75"}, schema)
+    assert result.valid
 
 
 # --- Multiple errors reported together ---
