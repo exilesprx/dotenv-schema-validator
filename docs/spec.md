@@ -137,7 +137,7 @@ Build the project incrementally, completing and verifying each phase before movi
 - Implement `generator.py` with `generate_schema(env: dict[str, str]) -> str`
   - For each key in the env dict (in insertion order), emit a line `KEY=string` if the value is non-empty, or `KEY=optional|string` if the value is empty
   - Always infer type as `string` — no type inference
-  - Returns a string containing the full schema content, with one line per key and a trailing newline
+  - Returns a string containing the full schema content, with one line per key and a trailing newline; an empty env dict produces an empty string
 - Implement `generate_cli.py` with the `dotenv-schema-generate` click command
   - Single positional argument: `env_file` (path to a `.env` file)
   - Required flag: `--output` / `-o` (path to write the generated `.schema.env` file)
@@ -222,6 +222,7 @@ ANOTHER='single quoted'
 - A line without `=` is a parse error: raise `ValueError` with the line number and content
 - Keys and values must be stripped of surrounding whitespace
 - Keys must match `^[A-Z0-9_]+$` (uppercase letters, digits, and underscores only); a key containing lowercase letters is a parse error: raise `ValueError` with the line number and key
+- Duplicate keys emit a `UserWarning`; the last value wins
 
 ---
 
@@ -245,7 +246,8 @@ ADMIN_EMAIL=optional|email
 - Each line has the format `KEY=rule`
 - A line without `=` is a parse error
 - Keys and rules must be stripped of surrounding whitespace
-- Keys must match `^[A-Z0-9_]+$` (uppercase letters, digits, and underscores only); a key containing lowercase letters is a parse error: raise `ValueError` with the key
+- Keys must match `^[A-Z0-9_]+$` (uppercase letters, digits, and underscores only); a key containing lowercase letters is a parse error: raise `ValueError` with the line number and key
+- Duplicate keys emit a `UserWarning`; the last rule wins
 
 ### Rule Syntax
 
@@ -292,7 +294,6 @@ Exports:
 - `parse_env_file(path: str | Path) -> dict[str, str]`
 - `parse_schema_file(path: str | Path) -> dict[str, FieldSchema]`
 - `FieldSchema` dataclass with fields:
-  - `key: str`
   - `type: str`
   - `optional: bool` (default `False`)
   - `constraints: dict[str, str]` (default empty dict)
@@ -325,7 +326,7 @@ Exports:
 - `generate_schema(env: dict[str, str]) -> str`
   - Iterates over the env dict in insertion order
   - For each key: emits `KEY=string` if the value is non-empty, or `KEY=optional|string` if the value is empty
-  - Returns the full schema as a string with a trailing newline
+  - Returns the full schema as a string with a trailing newline; an empty env dict produces an empty string
 
 ### `generate_cli.py`
 
@@ -366,7 +367,15 @@ Error messages must be specific and include the actual value where relevant:
 | String too short | `must be at least 32 characters (got 12)` |
 | String too long | `must be at most 10 characters (got 15)` |
 | Lowercase key in `.env` | `Line N: key 'port' must be uppercase (A-Z, 0-9, _)` |
-| Lowercase key in `.schema.env` | `key 'port' must be uppercase (A-Z, 0-9, _)` |
+| Lowercase key in `.schema.env` | `Line N: key 'port' must be uppercase (A-Z, 0-9, _)` |
+| Invalid constraint value | `Line N: key 'PORT': constraint 'min' must be an integer (got 'abc')` |
+| Unknown constraint name | `Line N: key 'KEY': unknown constraint 'foo' for type 'int' (allowed: max, min)` |
+| Constraints on non-numeric type | `Line N: key 'DEBUG': type 'bool' does not accept constraints` |
+| `max` below `min` | `Line N: key 'PORT': constraint 'max' must be >= 'min' (got max=10, min=100)` |
+
+Constraint values are validated at schema-parse time, so a schema such as `PORT=int(min=abc)` fails immediately with a clean error instead of crashing during validation.
+
+Duplicate keys in `.env` or `.schema.env` files emit a `UserWarning` (`Line N: duplicate key 'KEY' (last value wins)`) and the last value takes precedence.
 
 ---
 
@@ -459,7 +468,7 @@ testpaths = ["tests"]
 - Output preserves insertion order of keys
 - Multiple keys are all emitted, each on its own line
 - Output ends with a trailing newline
-- An empty dict produces an empty string (just a trailing newline — i.e., `""` or `"\n"`)
+- An empty dict produces an empty string (`""`)
 - CLI writes a `.schema.env` file to the output path on success
 - CLI prints `✓ Schema written to <output_path>` on success
 - CLI exits with code `1` and prints an error when the env file does not exist

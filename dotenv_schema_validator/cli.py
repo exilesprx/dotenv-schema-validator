@@ -21,7 +21,7 @@ def main(schema: str, env_files: tuple[str, ...]) -> None:
     try:
         parsed_schema = parse_schema_file(schema)
     except (ValueError, FileNotFoundError, OSError) as e:
-        click.echo(f"✗ Failed to load schema '{schema}': {e}")
+        click.echo(f"✗ Failed to load schema '{schema}': {e}", err=True)
         sys.exit(1)
 
     if not parsed_schema:
@@ -36,7 +36,7 @@ def main(schema: str, env_files: tuple[str, ...]) -> None:
         try:
             env = parse_env_file(env_file)
         except (ValueError, FileNotFoundError, OSError) as e:
-            click.echo(f"✗ Failed to load '{env_file}': {e}")
+            click.echo(f"✗ Failed to load '{env_file}': {e}", err=True)
             any_failed = True
             continue
 
@@ -46,7 +46,7 @@ def main(schema: str, env_files: tuple[str, ...]) -> None:
             click.echo(f"✓ {env_file} is valid")
         else:
             any_failed = True
-            click.echo(f"✗ {env_file} failed validation:")
+            click.echo(f"✗ {env_file} failed validation:", err=True)
             for error in result.errors:
                 click.echo(str(error))
 

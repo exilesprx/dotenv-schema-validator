@@ -22,15 +22,15 @@ def main(output: str, env_file: str) -> None:
     try:
         env = parse_env_file(env_file)
     except (ValueError, OSError) as e:
-        click.echo(f"✗ Failed to load '{env_file}': {e}")
+        click.echo(f"✗ Failed to load '{env_file}': {e}", err=True)
         sys.exit(1)
 
     schema_content = generate_schema(env)
 
     try:
-        Path(output).write_text(schema_content)
+        Path(output).write_text(schema_content, encoding="utf-8")
     except OSError as e:
-        click.echo(f"✗ Failed to write '{output}': {e}")
+        click.echo(f"✗ Failed to write '{output}': {e}", err=True)
         sys.exit(1)
 
     click.echo(f"✓ Schema written to {output}")

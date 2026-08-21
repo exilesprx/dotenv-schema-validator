@@ -6,6 +6,8 @@ from typing import TYPE_CHECKING
 from urllib.parse import urlparse
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from dotenv_schema_validator.parser import FieldSchema
 
 _BOOL_TRUE = frozenset({"true", "1", "yes", "on"})
@@ -120,25 +122,29 @@ def _validate_enum(key: str, value: str, schema: FieldSchema) -> ValidationError
     return None
 
 
+_CONSTRAINT_VALIDATORS: dict[
+    str, Callable[[str, str, FieldSchema], ValidationError | None]
+] = {
+    "string": _validate_string,
+    "int": _validate_int,
+    "float": _validate_float,
+    "enum": _validate_enum,
+}
+
+_SIMPLE_VALIDATORS: dict[str, Callable[[str, str], ValidationError | None]] = {
+    "bool": _validate_bool,
+    "url": _validate_url,
+    "email": _validate_email,
+}
+
+
 def _validate_value(
     key: str, value: str, schema: FieldSchema
 ) -> ValidationError | None:
-    dispatch = {
-        "string": _validate_string,
-        "int": _validate_int,
-        "float": _validate_float,
-        "enum": _validate_enum,
-    }
-    if schema.type in dispatch:
-        return dispatch[schema.type](key, value, schema)
-
-    simple_dispatch = {
-        "bool": _validate_bool,
-        "url": _validate_url,
-        "email": _validate_email,
-    }
-    if schema.type in simple_dispatch:
-        return simple_dispatch[schema.type](key, value)
+    if schema.type in _CONSTRAINT_VALIDATORS:
+        return _CONSTRAINT_VALIDATORS[schema.type](key, value, schema)
+    if schema.type in _SIMPLE_VALIDATORS:
+        return _SIMPLE_VALIDATORS[schema.type](key, value)
     return None  # unreachable given parser validation, but satisfies mypy
 
 
